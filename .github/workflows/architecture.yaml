@@ -103,109 +103,122 @@ jobs:
         working-directory: ${{ env.ENV_DIR }}
         run: |
           PLAN_JSON="tfplan-${{ matrix.environment }}.json"
-          GRAPH_DOT="graph-${{ matrix.environment }}.dot"
-          CLEAN_DOT="graph-${{ matrix.environment }}-clean.dot"
-          LABELED_DOT="graph-${{ matrix.environment }}-labeled.dot"
+          CLEAN_DOT="architecture-${{ matrix.environment }}-clean.dot"
 
           test -s "$PLAN_JSON"
-          test -s "$GRAPH_DOT"
 
-          grep -vE '^\s*"(\[root\]\s*)?(var\.|local\.|output\.|provider\[)' "$GRAPH_DOT" > "$CLEAN_DOT"
-
-          python3 - "$CLEAN_DOT" "$LABELED_DOT" <<'EOF'
-          import re
+          python3 - "$PLAN_JSON" "$CLEAN_DOT" "${{ matrix.environment }}" <<'EOF'
+          import json
           import sys
 
-          src, dst = sys.argv[1], sys.argv[2]
+          plan_path, dot_path, env_name = sys.argv[1], sys.argv[2], sys.argv[3]
 
-          TYPE_MAP = {
-              "azurerm_resource_group": "Resource Group",
-              "azurerm_virtual_network": "VNet",
-              "azurerm_subnet": "Subnet",
-              "azurerm_network_security_group": "NSG",
-              "azurerm_network_interface": "NIC",
-              "azurerm_public_ip": "Public IP",
-              "azurerm_kubernetes_cluster": "AKS",
-              "azurerm_kubernetes_cluster_node_pool": "AKS Node Pool",
-              "azurerm_container_registry": "ACR",
-              "azurerm_postgresql_flexible_server": "PostgreSQL",
-              "azurerm_mysql_flexible_server": "MySQL",
-              "azurerm_sql_server": "SQL Server",
-              "azurerm_linux_virtual_machine": "Linux VM",
-              "azurerm_windows_virtual_machine": "Windows VM",
-              "azurerm_storage_account": "Storage Account",
-              "azurerm_key_vault": "Key Vault",
-              "azurerm_private_endpoint": "Private Endpoint",
+          with open(plan_path, "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          # Collect planned resource types and names across root and child modules
+          resources = []
+
+          def collect_module(mod):
+              if not mod:
+                  return
+              for r in mod.get("resources", []) or []:
+                  r_type = r.get("type", "")
+                  r_name = r.get("name", "")
+                  if r_type:
+                      resources.append((r_type, r_name))
+              for cm in mod.get("child_modules", []) or []:
+                  collect_module(cm)
+
+          planned = (data.get("planned_values") or {}).get("root_module")
+          if planned:
+              collect_module(planned)
+          else:
+              for rc in data.get("resource_changes", []) or []:
+                  actions = (rc.get("change") or {}).get("actions") or []
+                  if "no-op" not in actions or rc.get("type"):
+                      resources.append((rc.get("type", ""), rc.get("name", "")))
+
+          # Map Azure resource types to high-level human-readable architecture components
+          SERVICE_MAP = {
+              "azurerm_resource_group": ("rg", "Resource Group", "#EDF2F7", "#4A5568"),
+              "azurerm_virtual_network": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
+              "azurerm_subnet": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
+              "azurerm_network_security_group": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
+              "azurerm_public_ip": ("pip", "Public IP", "#EBF8FF", "#3182CE"),
+              "azurerm_kubernetes_cluster": ("aks", "AKS", "#E6FFFA", "#2C7A7B"),
+              "azurerm_kubernetes_cluster_node_pool": ("aks", "AKS", "#E6FFFA", "#2C7A7B"),
+              "azurerm_container_registry": ("acr", "Container Registry", "#E6FFFA", "#2C7A7B"),
+              "azurerm_storage_account": ("storage", "Storage Accounts", "#EBF8FF", "#2B6CB0"),
+              "azurerm_postgresql_flexible_server": ("db", "Azure Database\nPostgreSQL", "#FAF5FF", "#6B46C1"),
+              "azurerm_mysql_flexible_server": ("db", "Azure Database\nMySQL", "#FAF5FF", "#6B46C1"),
+              "azurerm_sql_server": ("db", "Azure SQL Server", "#FAF5FF", "#6B46C1"),
+              "azurerm_linux_virtual_machine": ("vm", "Virtual Machines", "#F0FFF4", "#2F855A"),
+              "azurerm_windows_virtual_machine": ("vm", "Virtual Machines", "#F0FFF4", "#2F855A"),
+              "azurerm_key_vault": ("kv", "Key Vault", "#FFFBEB", "#B7791F"),
+              "azurerm_private_endpoint": ("pe", "Private Endpoint", "#EDF2F7", "#4A5568"),
           }
 
-          def clean_label(raw: str) -> str:
-              s = raw.strip().strip('"')
-              s = re.sub(r'^\[root\]\s*', '', s)
-              s = re.sub(r'\s*\((expand|close|destroy|provision)\)\s*$', '', s)
-              s = re.sub(r'^(module\.[^.\s]+\.)+', '', s)
-              parts = s.split('.')
-              res_type = parts[0] if parts else s
-              res_name = parts[1] if len(parts) > 1 else ''
-              short_type = TYPE_MAP.get(
-                  res_type,
-                  res_type.removeprefix("azurerm_").replace("_", " ").title()
+          nodes = {}
+          for r_type, r_name in resources:
+              if r_type in SERVICE_MAP:
+                  node_id, label, fill, border = SERVICE_MAP[r_type]
+              else:
+                  clean_t = r_type.removeprefix("azurerm_").replace("_", " ").title()
+                  node_id = r_type
+                  label = clean_t
+                  fill, border = "#F7FAFC", "#718096"
+              if node_id not in nodes:
+                  nodes[node_id] = (label, fill, border)
+
+          # Define clean high-level flow edges when both ends exist
+          candidate_edges = [
+              ("rg", "vnet"),
+              ("rg", "aks"),
+              ("rg", "storage"),
+              ("rg", "db"),
+              ("rg", "vm"),
+              ("rg", "kv"),
+              ("vnet", "aks"),
+              ("vnet", "db"),
+              ("vnet", "vm"),
+              ("vnet", "pe"),
+              ("aks", "acr"),
+              ("aks", "db"),
+              ("aks", "kv"),
+              ("aks", "storage"),
+              ("vm", "db"),
+              ("vm", "storage"),
+              ("storage", "db"),
+          ]
+
+          lines = [
+              "digraph Architecture {",
+              '  graph [rankdir=LR, splines=polyline, nodesep=0.6, ranksep=1.1, dpi=180, bgcolor="#FAFAFA", pad="0.4", fontname="Helvetica"];',
+              '  node [shape=box, style="rounded,filled", penwidth=1.5, fontname="Helvetica", fontsize=12, margin="0.22,0.14"];',
+              '  edge [color="#4A5568", penwidth=1.4, arrowsize=0.9];',
+          ]
+
+          for nid, (label, fill, border) in nodes.items():
+              safe_label = label.replace('"', '\\"')
+              lines.append(
+                  f'  "{nid}" [label="{safe_label}", fillcolor="{fill}", color="{border}"];'
               )
-              if res_name and res_name not in ("main", "this", "default"):
-                  return f"{short_type}\\n({res_name})"
-              return short_type
 
-          with open(src, "r", encoding="utf-8") as f:
-              content = f.read()
+          for src_id, dst_id in candidate_edges:
+              if src_id in nodes and dst_id in nodes:
+                  lines.append(f'  "{src_id}" -> "{dst_id}";')
 
-          # Inject clean graph/node/edge defaults right after digraph header
-          header_injected = False
-          out_lines = []
-          for line in content.splitlines():
-              if not header_injected and re.match(r'^\s*digraph\b', line):
-                  out_lines.append(line)
-                  out_lines.append('  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=0.75, dpi=150, bgcolor="white", fontname="Helvetica"];')
-                  out_lines.append('  node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", color="#2B6CB0", penwidth=1.2, fontname="Helvetica", fontsize=11, margin="0.14,0.08"];')
-                  out_lines.append('  edge [color="#4A5568", penwidth=1.1, arrowsize=0.8];')
-                  header_injected = True
-                  continue
-              out_lines.append(line)
+          lines.append("}")
 
-          text = "\n".join(out_lines)
+          with open(dot_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
 
-          # Replace existing label="..." attributes on non-edge lines
-          def repl_existing_label(match):
-              prefix, old_val, suffix = match.groups()
-              # Use node ID right before '[' if present
-              return f'{prefix}{clean_label(old_val)}{suffix}'
-
-          # For node lines without '->', ensure label uses the cleaned node ID
-          new_lines = []
-          for line in text.splitlines():
-              if "->" not in line:
-                  m_node = re.match(r'^(\s*)("[^"]+")(\s*\[)(.*)(\]\s*;?\s*)$', line)
-                  if m_node:
-                      indent, node_id, open_b, attrs, close_b = m_node.groups()
-                      friendly = clean_label(node_id)
-                      if re.search(r'\blabel\s*=', attrs):
-                          attrs = re.sub(r'(\blabel\s*=\s*)"[^"]*"', rf'\1"{friendly}"', attrs)
-                      else:
-                          attrs = f'label="{friendly}", {attrs}' if attrs.strip() else f'label="{friendly}"'
-                      # Remove diamond shape from providers if any slipped through
-                      attrs = re.sub(r',?\s*shape\s*=\s*diamond', '', attrs)
-                      line = f"{indent}{node_id}{open_b}{attrs}{close_b}"
-              new_lines.append(line)
-
-          final_text = "\n".join(new_lines) + "\n"
-          with open(dst, "w", encoding="utf-8") as f:
-              f.write(final_text)
-
-          print("Sample rewritten node lines:")
-          for l in [x for x in new_lines if "label=" in x][:8]:
-              print(" ", l)
+          print(f"Detected {len(resources)} planned resources -> {len(nodes)} service nodes for {env_name}")
           EOF
 
-          dot -Tpng "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.png"
-          dot -Tsvg "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.svg"
+          dot -Tpng "$CLEAN_DOT" -o "architecture-${{ matrix.environment }}.png"
+          dot -Tsvg "$CLEAN_DOT" -o "architecture-${{ matrix.environment }}.svg"
           ls -lh "architecture-${{ matrix.environment }}.png" "architecture-${{ matrix.environment }}.svg"
 
       - name: Upload Diagram Artifact (${{ matrix.environment }})
