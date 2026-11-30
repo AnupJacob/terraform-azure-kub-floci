@@ -103,122 +103,144 @@ jobs:
         working-directory: ${{ env.ENV_DIR }}
         run: |
           PLAN_JSON="tfplan-${{ matrix.environment }}.json"
-          CLEAN_DOT="architecture-${{ matrix.environment }}-clean.dot"
+          OUT_DOT="architecture-${{ matrix.environment }}-clean.dot"
 
           test -s "$PLAN_JSON"
 
-          python3 - "$PLAN_JSON" "$CLEAN_DOT" "${{ matrix.environment }}" <<'EOF'
+          python3 - "$PLAN_JSON" "$OUT_DOT" "${{ matrix.environment }}" "${{ github.workspace }}/assets/azure-icons" <<'EOF'
           import json
+          import os
+          import re
           import sys
 
-          plan_path, dot_path, env_name = sys.argv[1], sys.argv[2], sys.argv[3]
+          plan_path, dot_path, env_name, icon_dir = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
           with open(plan_path, "r", encoding="utf-8") as f:
               data = json.load(f)
 
-          # Collect planned resource types and names across root and child modules
-          resources = []
+          items = []
 
-          def collect_module(mod):
+          def walk_module(mod, mod_path=""):
               if not mod:
                   return
               for r in mod.get("resources", []) or []:
                   r_type = r.get("type", "")
                   r_name = r.get("name", "")
+                  addr = r.get("address", f"{mod_path}{r_type}.{r_name}".lstrip("."))
                   if r_type:
-                      resources.append((r_type, r_name))
+                      items.append((addr, r_type, r_name))
               for cm in mod.get("child_modules", []) or []:
-                  collect_module(cm)
+                  cm_addr = cm.get("address", "")
+                  walk_module(cm, cm_addr)
 
           planned = (data.get("planned_values") or {}).get("root_module")
           if planned:
-              collect_module(planned)
+              walk_module(planned)
           else:
               for rc in data.get("resource_changes", []) or []:
-                  actions = (rc.get("change") or {}).get("actions") or []
-                  if "no-op" not in actions or rc.get("type"):
-                      resources.append((rc.get("type", ""), rc.get("name", "")))
+                  items.append((rc.get("address", ""), rc.get("type", ""), rc.get("name", "")))
 
-          # Map Azure resource types to high-level human-readable architecture components
-          SERVICE_MAP = {
-              "azurerm_resource_group": ("rg", "Resource Group", "#EDF2F7", "#4A5568"),
-              "azurerm_virtual_network": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
-              "azurerm_subnet": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
-              "azurerm_network_security_group": ("vnet", "VNet", "#EBF8FF", "#2B6CB0"),
-              "azurerm_public_ip": ("pip", "Public IP", "#EBF8FF", "#3182CE"),
-              "azurerm_kubernetes_cluster": ("aks", "AKS", "#E6FFFA", "#2C7A7B"),
-              "azurerm_kubernetes_cluster_node_pool": ("aks", "AKS", "#E6FFFA", "#2C7A7B"),
-              "azurerm_container_registry": ("acr", "Container Registry", "#E6FFFA", "#2C7A7B"),
-              "azurerm_storage_account": ("storage", "Storage Accounts", "#EBF8FF", "#2B6CB0"),
-              "azurerm_postgresql_flexible_server": ("db", "Azure Database\nPostgreSQL", "#FAF5FF", "#6B46C1"),
-              "azurerm_mysql_flexible_server": ("db", "Azure Database\nMySQL", "#FAF5FF", "#6B46C1"),
-              "azurerm_sql_server": ("db", "Azure SQL Server", "#FAF5FF", "#6B46C1"),
-              "azurerm_linux_virtual_machine": ("vm", "Virtual Machines", "#F0FFF4", "#2F855A"),
-              "azurerm_windows_virtual_machine": ("vm", "Virtual Machines", "#F0FFF4", "#2F855A"),
-              "azurerm_key_vault": ("kv", "Key Vault", "#FFFBEB", "#B7791F"),
-              "azurerm_private_endpoint": ("pe", "Private Endpoint", "#EDF2F7", "#4A5568"),
+          # (tier_key, tier_title, short_label, icon_filename, fill_color, border_color)
+          SPEC = {
+              "azurerm_resource_group": ("tier_rg", "Resource Group", "Resource Group", "rg.png", "#F7FAFC", "#4A5568"),
+              "azurerm_virtual_network": ("tier_net", "Networking & Subnets", "VNet", "vnet.png", "#EBF8FF", "#2B6CB0"),
+              "azurerm_subnet": ("tier_net", "Networking & Subnets", "Subnet", "vnet.png", "#EBF8FF", "#3182CE"),
+              "azurerm_network_security_group": ("tier_net", "Networking & Subnets", "NSG", "nsg.png", "#EBF8FF", "#3182CE"),
+              "azurerm_public_ip": ("tier_net", "Networking & Subnets", "Public IP", "pip.png", "#EBF8FF", "#3182CE"),
+              "azurerm_bastion_host": ("tier_net", "Networking & Subnets", "Bastion", "bastion.png", "#EBF8FF", "#2B6CB0"),
+              "azurerm_kubernetes_cluster": ("tier_compute", "Compute & Apps", "AKS", "aks.png", "#E6FFFA", "#2C7A7B"),
+              "azurerm_kubernetes_cluster_node_pool": ("tier_compute", "Compute & Apps", "Node Pool", "aks.png", "#E6FFFA", "#2C7A7B"),
+              "azurerm_linux_virtual_machine": ("tier_compute", "Compute & Apps", "VM", "vm.png", "#EBF8FF", "#0078D4"),
+              "azurerm_windows_virtual_machine": ("tier_compute", "Compute & Apps", "VM", "vm.png", "#EBF8FF", "#0078D4"),
+              "azurerm_container_registry": ("tier_compute", "Compute & Apps", "ACR", "acr.png", "#E6FFFA", "#2C7A7B"),
+              "azurerm_postgresql_flexible_server": ("tier_data", "Data & Storage", "PostgreSQL", "db.png", "#FAF5FF", "#6B46C1"),
+              "azurerm_mysql_flexible_server": ("tier_data", "Data & Storage", "MySQL", "db.png", "#FAF5FF", "#6B46C1"),
+              "azurerm_sql_server": ("tier_data", "Data & Storage", "SQL Server", "db.png", "#FAF5FF", "#6B46C1"),
+              "azurerm_storage_account": ("tier_data", "Data & Storage", "Storage", "storage.png", "#FFFBEB", "#B7791F"),
+              "azurerm_key_vault": ("tier_sec", "Security & Identity", "Key Vault", "kv.png", "#FFF5F5", "#C53030"),
+              "azurerm_private_endpoint": ("tier_sec", "Security & Identity", "Private Endpoint", "pe.png", "#EDF2F7", "#4A5568"),
           }
 
-          nodes = {}
-          for r_type, r_name in resources:
-              if r_type in SERVICE_MAP:
-                  node_id, label, fill, border = SERVICE_MAP[r_type]
-              else:
-                  clean_t = r_type.removeprefix("azurerm_").replace("_", " ").title()
-                  node_id = r_type
-                  label = clean_t
-                  fill, border = "#F7FAFC", "#718096"
-              if node_id not in nodes:
-                  nodes[node_id] = (label, fill, border)
+          def safe_id(s: str) -> str:
+              return "n_" + re.sub(r"[^A-Za-z0-9_]", "_", s)
 
-          # Define clean high-level flow edges when both ends exist
-          candidate_edges = [
-              ("rg", "vnet"),
-              ("rg", "aks"),
-              ("rg", "storage"),
-              ("rg", "db"),
-              ("rg", "vm"),
-              ("rg", "kv"),
-              ("vnet", "aks"),
-              ("vnet", "db"),
-              ("vnet", "vm"),
-              ("vnet", "pe"),
-              ("aks", "acr"),
-              ("aks", "db"),
-              ("aks", "kv"),
-              ("aks", "storage"),
-              ("vm", "db"),
-              ("vm", "storage"),
-              ("storage", "db"),
-          ]
+          clusters = {}
+          node_ids_by_tier = {}
+
+          for addr, r_type, r_name in items:
+              if r_type in SPEC:
+                  tier_key, tier_title, short_lbl, icon_file, fill, border = SPEC[r_type]
+              else:
+                  tier_key = "tier_other"
+                  tier_title = "Other Resources"
+                  short_lbl = r_type.removeprefix("azurerm_").replace("_", " ").title()
+                  icon_file = ""
+                  fill, border = "#F7FAFC", "#718096"
+
+              nid = safe_id(addr)
+              suffix = f" ({r_name})" if r_name and r_name not in ("main", "this", "default") else ""
+              label_text = f"{short_lbl}{suffix}"
+
+              icon_path = os.path.join(icon_dir, icon_file) if icon_file else ""
+              has_icon = bool(icon_path and os.path.isfile(icon_path))
+
+              clusters.setdefault(tier_key, (tier_title, fill, border, []))
+              clusters[tier_key][3].append((nid, label_text, fill, border, icon_path, has_icon))
+              node_ids_by_tier.setdefault(tier_key, []).append(nid)
 
           lines = [
-              "digraph Architecture {",
-              '  graph [rankdir=LR, splines=polyline, nodesep=0.6, ranksep=1.1, dpi=180, bgcolor="#FAFAFA", pad="0.4", fontname="Helvetica"];',
-              '  node [shape=box, style="rounded,filled", penwidth=1.5, fontname="Helvetica", fontsize=12, margin="0.22,0.14"];',
-              '  edge [color="#4A5568", penwidth=1.4, arrowsize=0.9];',
+              "digraph AzureArchitecture {",
+              '  graph [rankdir=LR, splines=polyline, nodesep=0.45, ranksep=1.0, dpi=180, bgcolor="#F8FAFC", pad="0.35", fontname="Helvetica"];',
+              '  node [fontname="Helvetica", fontsize=10];',
+              '  edge [color="#3182CE", penwidth=1.3, arrowsize=0.85];',
           ]
 
-          for nid, (label, fill, border) in nodes.items():
-              safe_label = label.replace('"', '\\"')
-              lines.append(
-                  f'  "{nid}" [label="{safe_label}", fillcolor="{fill}", color="{border}"];'
-              )
+          tier_order = ["tier_rg", "tier_net", "tier_compute", "tier_data", "tier_sec", "tier_other"]
+          for idx, t_key in enumerate(tier_order):
+              if t_key not in clusters:
+                  continue
+              t_title, _, t_border, n_list = clusters[t_key]
+              lines.append(f'  subgraph cluster_{idx} {{')
+              lines.append(f'    label="{t_title}";')
+              lines.append(f'    style="rounded,dashed";')
+              lines.append(f'    color="{t_border}";')
+              lines.append(f'    bgcolor="#FFFFFF";')
+              lines.append(f'    fontsize=11;')
+              for nid, lbl, fill, border, icon_path, has_icon in n_list:
+                  esc_lbl = lbl.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                  if has_icon:
+                      html_lbl = (
+                          f'<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="2">'
+                          f'<TR><TD><IMG SRC="{icon_path}"/></TD></TR>'
+                          f'<TR><TD><FONT POINT-SIZE="10">{esc_lbl}</FONT></TD></TR>'
+                          f'</TABLE>>'
+                      )
+                      lines.append(f'    "{nid}" [shape=none, label={html_lbl}];')
+                  else:
+                      safe_q = lbl.replace('"', '\\"')
+                      lines.append(
+                          f'    "{nid}" [shape=box, style="rounded,filled", fillcolor="{fill}", '
+                          f'color="{border}", penwidth=1.3, margin="0.18,0.10", label="{safe_q}"];'
+                      )
+              lines.append("  }")
 
-          for src_id, dst_id in candidate_edges:
-              if src_id in nodes and dst_id in nodes:
-                  lines.append(f'  "{src_id}" -> "{dst_id}";')
+          # Connect tiers cleanly left-to-right (one representative edge per tier pair to avoid clutter)
+          active_tiers = [t for t in tier_order if t in node_ids_by_tier and node_ids_by_tier[t]]
+          for a, b in zip(active_tiers, active_tiers[1:]):
+              src_n = node_ids_by_tier[a][0]
+              for dst_n in node_ids_by_tier[b][:4]:
+                  lines.append(f'  "{src_n}" -> "{dst_n}";')
 
           lines.append("}")
 
           with open(dot_path, "w", encoding="utf-8") as f:
               f.write("\n".join(lines) + "\n")
 
-          print(f"Detected {len(resources)} planned resources -> {len(nodes)} service nodes for {env_name}")
+          print(f"Rendered {len(items)} planned resources across {len(active_tiers)} tiers for {env_name}")
           EOF
 
-          dot -Tpng "$CLEAN_DOT" -o "architecture-${{ matrix.environment }}.png"
-          dot -Tsvg "$CLEAN_DOT" -o "architecture-${{ matrix.environment }}.svg"
+          dot -Tpng "$OUT_DOT" -o "architecture-${{ matrix.environment }}.png"
+          dot -Tsvg "$OUT_DOT" -o "architecture-${{ matrix.environment }}.svg"
           ls -lh "architecture-${{ matrix.environment }}.png" "architecture-${{ matrix.environment }}.svg"
 
       - name: Upload Diagram Artifact (${{ matrix.environment }})
