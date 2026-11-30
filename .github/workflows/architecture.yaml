@@ -106,25 +106,27 @@ jobs:
           GRAPH_DOT="graph-${{ matrix.environment }}.dot"
           CLEAN_DOT="graph-${{ matrix.environment }}-clean.dot"
           LABELED_DOT="graph-${{ matrix.environment }}-labeled.dot"
-    
+
           test -s "$PLAN_JSON"
           test -s "$GRAPH_DOT"
-    
-          grep -vE '^\s*"(var\.|local\.|output\.|provider\[)' "$GRAPH_DOT" > "$CLEAN_DOT"
-    
+
+          grep -vE '^\s*"(\[root\]\s*)?(var\.|local\.|output\.|provider\[)' "$GRAPH_DOT" > "$CLEAN_DOT"
+
           python3 - "$CLEAN_DOT" "$LABELED_DOT" <<'EOF'
           import re
           import sys
-    
+
           src, dst = sys.argv[1], sys.argv[2]
-    
+
           TYPE_MAP = {
               "azurerm_resource_group": "Resource Group",
               "azurerm_virtual_network": "VNet",
               "azurerm_subnet": "Subnet",
               "azurerm_network_security_group": "NSG",
+              "azurerm_network_interface": "NIC",
               "azurerm_public_ip": "Public IP",
               "azurerm_kubernetes_cluster": "AKS",
+              "azurerm_kubernetes_cluster_node_pool": "AKS Node Pool",
               "azurerm_container_registry": "ACR",
               "azurerm_postgresql_flexible_server": "PostgreSQL",
               "azurerm_mysql_flexible_server": "MySQL",
@@ -135,46 +137,73 @@ jobs:
               "azurerm_key_vault": "Key Vault",
               "azurerm_private_endpoint": "Private Endpoint",
           }
-    
-          def clean_addr(raw: str) -> str:
-              s = raw.strip('"')
+
+          def clean_label(raw: str) -> str:
+              s = raw.strip().strip('"')
               s = re.sub(r'^\[root\]\s*', '', s)
+              s = re.sub(r'\s*\((expand|close|destroy|provision)\)\s*$', '', s)
               s = re.sub(r'^(module\.[^.\s]+\.)+', '', s)
               parts = s.split('.')
               res_type = parts[0] if parts else s
               res_name = parts[1] if len(parts) > 1 else ''
-              short_type = TYPE_MAP.get(res_type, res_type.removeprefix("azurerm_").replace("_", " ").title())
+              short_type = TYPE_MAP.get(
+                  res_type,
+                  res_type.removeprefix("azurerm_").replace("_", " ").title()
+              )
               if res_name and res_name not in ("main", "this", "default"):
                   return f"{short_type}\\n({res_name})"
               return short_type
-    
-          out_lines = []
+
           with open(src, "r", encoding="utf-8") as f:
-              for line in f:
-                  if line.lstrip().startswith("digraph "):
-                      out_lines.append(line)
-                      out_lines.append('  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=0.75, dpi=150, bgcolor="white", fontname="Helvetica"];\n')
-                      out_lines.append('  node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", color="#2B6CB0", penwidth=1.2, fontname="Helvetica", fontsize=11, margin="0.14,0.08"];\n')
-                      out_lines.append('  edge [color="#4A5568", penwidth=1.1, arrowsize=0.8];\n')
-                      continue
-    
-                  # Node definition line: "<addr>" [ ... ]
-                  m = re.match(r'^(\s*)("[^"]+")(\s*\[)(.*)(\]\s*;?\s*)$', line)
-                  if m and "->" not in line:
-                      indent, addr, open_b, attrs, close_b = m.groups()
-                      label_text = clean_addr(addr)
-                      if 'label=' in attrs:
-                          attrs = re.sub(r'label="[^"]*"', f'label="{label_text}"', attrs)
+              content = f.read()
+
+          # Inject clean graph/node/edge defaults right after digraph header
+          header_injected = False
+          out_lines = []
+          for line in content.splitlines():
+              if not header_injected and re.match(r'^\s*digraph\b', line):
+                  out_lines.append(line)
+                  out_lines.append('  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=0.75, dpi=150, bgcolor="white", fontname="Helvetica"];')
+                  out_lines.append('  node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", color="#2B6CB0", penwidth=1.2, fontname="Helvetica", fontsize=11, margin="0.14,0.08"];')
+                  out_lines.append('  edge [color="#4A5568", penwidth=1.1, arrowsize=0.8];')
+                  header_injected = True
+                  continue
+              out_lines.append(line)
+
+          text = "\n".join(out_lines)
+
+          # Replace existing label="..." attributes on non-edge lines
+          def repl_existing_label(match):
+              prefix, old_val, suffix = match.groups()
+              # Use node ID right before '[' if present
+              return f'{prefix}{clean_label(old_val)}{suffix}'
+
+          # For node lines without '->', ensure label uses the cleaned node ID
+          new_lines = []
+          for line in text.splitlines():
+              if "->" not in line:
+                  m_node = re.match(r'^(\s*)("[^"]+")(\s*\[)(.*)(\]\s*;?\s*)$', line)
+                  if m_node:
+                      indent, node_id, open_b, attrs, close_b = m_node.groups()
+                      friendly = clean_label(node_id)
+                      if re.search(r'\blabel\s*=', attrs):
+                          attrs = re.sub(r'(\blabel\s*=\s*)"[^"]*"', rf'\1"{friendly}"', attrs)
                       else:
-                          attrs = f'label="{label_text}", {attrs}' if attrs.strip() else f'label="{label_text}"'
-                      out_lines.append(f"{indent}{addr}{open_b}{attrs}{close_b}\n")
-                  else:
-                      out_lines.append(line)
-    
+                          attrs = f'label="{friendly}", {attrs}' if attrs.strip() else f'label="{friendly}"'
+                      # Remove diamond shape from providers if any slipped through
+                      attrs = re.sub(r',?\s*shape\s*=\s*diamond', '', attrs)
+                      line = f"{indent}{node_id}{open_b}{attrs}{close_b}"
+              new_lines.append(line)
+
+          final_text = "\n".join(new_lines) + "\n"
           with open(dst, "w", encoding="utf-8") as f:
-              f.writelines(out_lines)
+              f.write(final_text)
+
+          print("Sample rewritten node lines:")
+          for l in [x for x in new_lines if "label=" in x][:8]:
+              print(" ", l)
           EOF
-    
+
           dot -Tpng "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.png"
           dot -Tsvg "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.svg"
           ls -lh "architecture-${{ matrix.environment }}.png" "architecture-${{ matrix.environment }}.svg"
