@@ -105,28 +105,78 @@ jobs:
           PLAN_JSON="tfplan-${{ matrix.environment }}.json"
           GRAPH_DOT="graph-${{ matrix.environment }}.dot"
           CLEAN_DOT="graph-${{ matrix.environment }}-clean.dot"
-          STYLED_DOT="graph-${{ matrix.environment }}-styled.dot"
-
+          LABELED_DOT="graph-${{ matrix.environment }}-labeled.dot"
+    
           test -s "$PLAN_JSON"
           test -s "$GRAPH_DOT"
-
+    
           grep -vE '^\s*"(var\.|local\.|output\.|provider\[)' "$GRAPH_DOT" > "$CLEAN_DOT"
-          echo "Resource lines in clean DOT:"
-          grep -c 'azurerm_' "$CLEAN_DOT" || true
-
-          awk '
-            /^digraph / {
-              print $0
-              print "  graph [rankdir=LR, splines=true, nodesep=0.4, ranksep=0.8, dpi=150, bgcolor=\"white\", fontname=\"Helvetica\"];"
-              print "  node [shape=box, style=\"rounded,filled\", fillcolor=\"#F4F8FB\", color=\"#2B6CB0\", penwidth=1.2, fontname=\"Helvetica\", fontsize=11, margin=\"0.14,0.08\"];"
-              print "  edge [color=\"#4A5568\", penwidth=1.1, arrowsize=0.8];"
-              next
-            }
-            { print }
-          ' "$CLEAN_DOT" > "$STYLED_DOT"
-
-          dot -Tpng "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.png"
-          dot -Tsvg "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.svg"
+    
+          python3 - "$CLEAN_DOT" "$LABELED_DOT" <<'EOF'
+          import re
+          import sys
+    
+          src, dst = sys.argv[1], sys.argv[2]
+    
+          TYPE_MAP = {
+              "azurerm_resource_group": "Resource Group",
+              "azurerm_virtual_network": "VNet",
+              "azurerm_subnet": "Subnet",
+              "azurerm_network_security_group": "NSG",
+              "azurerm_public_ip": "Public IP",
+              "azurerm_kubernetes_cluster": "AKS",
+              "azurerm_container_registry": "ACR",
+              "azurerm_postgresql_flexible_server": "PostgreSQL",
+              "azurerm_mysql_flexible_server": "MySQL",
+              "azurerm_sql_server": "SQL Server",
+              "azurerm_linux_virtual_machine": "Linux VM",
+              "azurerm_windows_virtual_machine": "Windows VM",
+              "azurerm_storage_account": "Storage Account",
+              "azurerm_key_vault": "Key Vault",
+              "azurerm_private_endpoint": "Private Endpoint",
+          }
+    
+          def clean_addr(raw: str) -> str:
+              s = raw.strip('"')
+              s = re.sub(r'^\[root\]\s*', '', s)
+              s = re.sub(r'^(module\.[^.\s]+\.)+', '', s)
+              parts = s.split('.')
+              res_type = parts[0] if parts else s
+              res_name = parts[1] if len(parts) > 1 else ''
+              short_type = TYPE_MAP.get(res_type, res_type.removeprefix("azurerm_").replace("_", " ").title())
+              if res_name and res_name not in ("main", "this", "default"):
+                  return f"{short_type}\\n({res_name})"
+              return short_type
+    
+          out_lines = []
+          with open(src, "r", encoding="utf-8") as f:
+              for line in f:
+                  if line.lstrip().startswith("digraph "):
+                      out_lines.append(line)
+                      out_lines.append('  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=0.75, dpi=150, bgcolor="white", fontname="Helvetica"];\n')
+                      out_lines.append('  node [shape=box, style="rounded,filled", fillcolor="#F4F8FB", color="#2B6CB0", penwidth=1.2, fontname="Helvetica", fontsize=11, margin="0.14,0.08"];\n')
+                      out_lines.append('  edge [color="#4A5568", penwidth=1.1, arrowsize=0.8];\n')
+                      continue
+    
+                  # Node definition line: "<addr>" [ ... ]
+                  m = re.match(r'^(\s*)("[^"]+")(\s*\[)(.*)(\]\s*;?\s*)$', line)
+                  if m and "->" not in line:
+                      indent, addr, open_b, attrs, close_b = m.groups()
+                      label_text = clean_addr(addr)
+                      if 'label=' in attrs:
+                          attrs = re.sub(r'label="[^"]*"', f'label="{label_text}"', attrs)
+                      else:
+                          attrs = f'label="{label_text}", {attrs}' if attrs.strip() else f'label="{label_text}"'
+                      out_lines.append(f"{indent}{addr}{open_b}{attrs}{close_b}\n")
+                  else:
+                      out_lines.append(line)
+    
+          with open(dst, "w", encoding="utf-8") as f:
+              f.writelines(out_lines)
+          EOF
+    
+          dot -Tpng "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.png"
+          dot -Tsvg "$LABELED_DOT" -o "architecture-${{ matrix.environment }}.svg"
           ls -lh "architecture-${{ matrix.environment }}.png" "architecture-${{ matrix.environment }}.svg"
 
       - name: Upload Diagram Artifact (${{ matrix.environment }})
