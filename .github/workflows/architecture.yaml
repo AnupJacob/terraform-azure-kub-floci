@@ -110,13 +110,15 @@ jobs:
           test -s "$PLAN_JSON"
           test -s "$GRAPH_DOT"
 
-          grep -vE '"(\[root\]|provider\[|var\.|local\.|output\.)' "$GRAPH_DOT" > "$CLEAN_DOT"
+          grep -vE '^\s*"(var\.|local\.|output\.|provider\[)' "$GRAPH_DOT" > "$CLEAN_DOT"
+          echo "Resource lines in clean DOT:"
+          grep -c 'azurerm_' "$CLEAN_DOT" || true
 
           awk '
             /^digraph / {
               print $0
-              print "  graph [rankdir=LR, splines=ortho, nodesep=0.45, ranksep=0.85, dpi=150, bgcolor=\"white\", fontname=\"Helvetica\"];"
-              print "  node [shape=box, style=\"rounded,filled\", fillcolor=\"#F4F8FB\", color=\"#2B6CB0\", penwidth=1.2, fontname=\"Helvetica\", fontsize=11, margin=\"0.16,0.10\"];"
+              print "  graph [rankdir=LR, splines=true, nodesep=0.4, ranksep=0.8, dpi=150, bgcolor=\"white\", fontname=\"Helvetica\"];"
+              print "  node [shape=box, style=\"rounded,filled\", fillcolor=\"#F4F8FB\", color=\"#2B6CB0\", penwidth=1.2, fontname=\"Helvetica\", fontsize=11, margin=\"0.14,0.08\"];"
               print "  edge [color=\"#4A5568\", penwidth=1.1, arrowsize=0.8];"
               next
             }
@@ -125,6 +127,7 @@ jobs:
 
           dot -Tpng "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.png"
           dot -Tsvg "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.svg"
+          ls -lh "architecture-${{ matrix.environment }}.png" "architecture-${{ matrix.environment }}.svg"
 
       - name: Upload Diagram Artifact (${{ matrix.environment }})
         id: upload_diagram
