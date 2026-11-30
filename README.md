@@ -1,61 +1,58 @@
 # ☁️ Azure & Kubernetes Infrastructure with Terraform (`terraform-azure-kub-floci`)
 
-![Terraform](https://shields.io)
-![Azure](https://shields.io)
-![Kubernetes](https://shields.io)
+![Terraform](https://img.shields.io/badge/Terraform-7B42BC?style=for-the-badge&logo=terraform&logoColor=white)
+![Azure](https://img.shields.io/badge/Microsoft%20Azure-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white)
 
 ## 🎯 Project Purpose
-This repository serves as a hands-on engineering showcase demonstrating end-to-end **Infrastructure-as-Code (IaC)** workflows across **Azure**, **Terraform**, and **Kubernetes**. Rather than relying on monolithic scripts, this project implements industry-standard modular design and environment separation to provision scalable, repeatable cloud infrastructure.
+This repository serves as a hands-on engineering showcase demonstrating end-to-end **Infrastructure-as-Code (IaC)** workflows across **Microsoft Azure**, **Terraform**, and **Kubernetes**. Rather than relying on monolithic scripts, this project implements industry-standard modular design, multi-tier network segmentation, environment separation (`Dev`, `Staging`, `Production`), and automated architecture diagram generation to provision scalable, repeatable cloud infrastructure.
+
+---
+
+## 🗺️ Automated Architecture Overview
+
+![Dev Environment Architecture](docs/architecture-Dev.jpg)
+
+Using `.github/workflows/architecture.yaml`, the repository automatically parses the Terraform configuration for a selected environment (`Dev`, `Staging`, or `Production`) and abstracts low-level helper resources into a clean topology diagram:
+
+- **Networking & Subnets (`azure-virtual-network`):**
+  - **Public Subnet (`public`):** Hosts the jumpbox public IP (`jumpbox`) and network interface, protected by `public` NSG rules.
+  - **Application Subnet (`app`):** Hosts private application compute (`private_my_app_ni`).
+  - **AKS Subnet (`aks-subnet`):** Dedicated subnet for the Kubernetes cluster, secured via `aks-security-group` NSG.
+  - **Database Subnet (`db`):** Isolated backend subnet for PostgreSQL server connectivity.
+- **Compute & Applications:**
+  - **Jumpbox (`public_jumpbox_VM`):** Public-facing Linux bastion VM for administrative access into private subnets.
+  - **Private Application VM (`private_app_vm`):** Linux application host isolated from direct public internet ingress.
+  - **Kubernetes Cluster (`azure-kube-cluster-main`):** Managed AKS cluster deployed into `aks-subnet`.
+- **Data & Storage:**
+  - **PostgreSQL (`PostgreSQL Server` / `PostgreSQL DB (app)`):** Backend relational database deployed into the isolated `db` subnet.
 
 ---
 
 ## 🏗️ Architectural & Engineering Highlights
-* **DRY Modular Design (`modules/`):** Abstracted core cloud resources into reusable, composable Terraform modules to minimize code duplication and simplify maintenance.
-* **Multi-Environment Isolation (`Environments/`):** Structured configurations to support isolated lifecycles (e.g., Dev, Staging, Prod) with distinct variable sets.
-* **Automated Kubernetes Orchestration:** End-to-end cluster provisioning and worker node configuration automated via Terraform.
-* **Clean Configuration Management:** Follows Terraform best practices by separating input variables (`variables.tf`), computed values (`locals.tf`), provider locks (`provider.tf`), and resource exports (`output.tf`).
+- **DRY Modular Design (`modules/`):** Abstracted core cloud resources into reusable, composable Terraform modules to minimize code duplication and simplify maintenance.
+- **Multi-Environment Isolation (`Environment/`):** Structured independent root configurations (`Dev`, `Staging`, and `Production`) with isolated provider setups, outputs, and `terraform.tfvars` variable sets.
+- **Segmented Multi-Tier Networking:** Enforces least-privilege network boundaries by isolating AKS nodes, application compute, and PostgreSQL databases in dedicated subnets behind NSGs, exposing only a hardened bastion jumpbox publicly.
+- **Automated Architecture Diagrams (`.github/workflows/architecture.yaml`):** On-demand GitHub Actions workflow allowing environment selection (`Dev`, `Staging`, `Production`) to generate up-to-date infrastructure diagrams directly from `.tf` definitions.
+- **Containerized Tooling (`Dockerfile` & `docker-compose.yml`):** Supports reproducible local execution and workload testing.
 
 ---
 
 ## 📂 Repository Structure
 ```text
 terraform-azure-kub-floci/
-├── Environments/       # Environment-specific configurations & tfvars
-├── modules/            # Reusable Terraform infrastructure & K8s modules
-├── main.tf             # Core resource orchestration
-├── variables.tf        # Input variable definitions
-├── locals.tf           # Local expressions and naming conventions
-├── output.tf           # Exported resource attributes & cluster endpoints
-└── provider.tf         # Azure & Kubernetes provider configurations
-```
-
----
-
-## 🛠️ Skills & Concepts Demonstrated
-* **Infrastructure as Code (Terraform):** Module authoring, variable parameterization, dependency management, and declarative state workflows.
-* **Container Orchestration (Kubernetes):** Cluster bootstrapping, networking setup, and declarative workload readiness.
-* **Cloud Architecture (Azure):** Managed Identities & RBAC, Virtual Networks (VNet), Network Security Groups (NSGs), and AKS cluster provisioning
-
----
-
-## 🚀 Quick Start / Usage
-
-```bash
-# 1. Clone the repository
-# Clone via HTTPS
-git clone https://github.com/AnupJacob/terraform-azure-kub-floci.git
-OR
-# clone via SSH
-git clone git@github.com:AnupJacob/terraform-azure-kub-floci.git
-
-cd terraform-azure-kub-floci
-
-# 2. Initialize Terraform & download providers
-terraform init
-
-# 3. Review the execution plan
-terraform plan
-
-# 4. Provision the Azure infrastructure & Kubernetes cluster
-terraform apply
-```
+├── .github/
+│   └── workflows/
+│       └── architecture.yaml  # Automated architecture diagram generator per environment
+├── Environment/
+│   ├── Dev/                   # Dev environment root config & terraform.tfvars
+│   ├── Staging/               # Staging environment root config & terraform.tfvars
+│   └── Production/            # Production environment root config & terraform.tfvars
+├── modules/                   # Reusable Terraform infrastructure & K8s modules
+├── Dockerfile                 # Container image definition
+├── docker-compose.yml         # Multi-container local setup
+├── main.tf                    # Root resource orchestration
+├── variables.tf               # Root input variable definitions
+├── outputs.tf                 # Exported resource attributes & cluster endpoints
+└── provider.tf                # Azure & Kubernetes provider configurations
