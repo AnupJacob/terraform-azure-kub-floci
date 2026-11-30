@@ -124,7 +124,6 @@ jobs:
               s = re.sub(r'^\[root\]\s*', '', s)
               s = re.sub(r'\s*\((expand|close|destroy|provision)\)\s*$', '', s)
               s = re.sub(r'^(module\.[^.\s\[]+(\[[^\]]*\])?\.)+', '', s)
-              s = re.sub(r'(\[[^\]]*\]|\.[^.\s]+)$', lambda m: m.group(0) if r_type and m.group(0).startswith('.') else m.group(0), s)
               return s or f"{r_type}.{r_name}"
 
           seen_keys = set()
@@ -180,17 +179,12 @@ jobs:
           clusters = {}
 
           for k, r_type, r_name in items:
-              if r_type in SPEC:
-                  tier_key, tier_title, short_lbl, fill, border = SPEC[r_type]
-              else:
-                  tier_key = "tier_other"
-                  tier_title = "Other Resources"
-                  short_lbl = r_type.removeprefix("azurerm_").replace("_", " ").title()
-                  fill, border = "#F7FAFC", "#718096"
+              if r_type not in SPEC:
+                  continue
 
+              tier_key, tier_title, short_lbl, fill, border = SPEC[r_type]
               nid = safe_id(k)
               key_to_nid[k] = nid
-              # Also map base resource address without trailing index/key for fuzzy DOT matching
               base_k = re.sub(r'\[[^\]]*\]$', '', k)
               alias_to_nid.setdefault(base_k, nid)
 
@@ -225,12 +219,12 @@ jobs:
 
           lines = [
               "digraph AzureArchitecture {",
-              '  graph [rankdir=LR, splines=true, nodesep=0.3, ranksep=1.0, dpi=180, bgcolor="#F8FAFC", pad="0.3", fontname="Helvetica"];',
+              '  graph [rankdir=LR, splines=true, nodesep=0.35, ranksep=1.1, dpi=180, bgcolor="#F8FAFC", pad="0.35", fontname="Helvetica"];',
               '  node [shape=box, style="rounded,filled", penwidth=1.2, fontname="Helvetica", fontsize=10, margin="0.14,0.08"];',
               '  edge [color="#4A5568", penwidth=1.0, arrowsize=0.75];',
           ]
 
-          tier_order = ["tier_rg", "tier_net", "tier_compute", "tier_data", "tier_sec", "tier_other"]
+          tier_order = ["tier_rg", "tier_net", "tier_compute", "tier_data", "tier_sec"]
           for idx, t_key in enumerate(tier_order):
               if t_key not in clusters:
                   continue
@@ -256,7 +250,7 @@ jobs:
           with open(dot_path, "w", encoding="utf-8") as f:
               f.write("\n".join(lines) + "\n")
 
-          print(f"Unique nodes: {len(key_to_nid)} | DOT edge lines scanned: {dot_edge_lines} | Matched edges: {len(real_edges)}")
+          print(f"Rendered nodes: {len(key_to_nid)} | Matched edges: {len(real_edges)} for {env_name}")
           EOF
 
           dot -Tpng "$OUT_DOT" -o "architecture-${{ matrix.environment }}.png"
