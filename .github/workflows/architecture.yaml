@@ -104,11 +104,27 @@ jobs:
         run: |
           PLAN_JSON="tfplan-${{ matrix.environment }}.json"
           GRAPH_DOT="graph-${{ matrix.environment }}.dot"
-          
+          CLEAN_DOT="graph-${{ matrix.environment }}-clean.dot"
+          STYLED_DOT="graph-${{ matrix.environment }}-styled.dot"
+
           test -s "$PLAN_JSON"
           test -s "$GRAPH_DOT"
-          dot -Tpng "$GRAPH_DOT" -o "architecture-${{ matrix.environment }}.png"
-          dot -Tsvg "$GRAPH_DOT" -o "architecture-${{ matrix.environment }}.svg"
+
+          grep -vE '"(\[root\]|provider\[|var\.|local\.|output\.)' "$GRAPH_DOT" > "$CLEAN_DOT"
+
+          awk '
+            /^digraph / {
+              print $0
+              print "  graph [rankdir=LR, splines=ortho, nodesep=0.45, ranksep=0.85, dpi=150, bgcolor=\"white\", fontname=\"Helvetica\"];"
+              print "  node [shape=box, style=\"rounded,filled\", fillcolor=\"#F4F8FB\", color=\"#2B6CB0\", penwidth=1.2, fontname=\"Helvetica\", fontsize=11, margin=\"0.16,0.10\"];"
+              print "  edge [color=\"#4A5568\", penwidth=1.1, arrowsize=0.8];"
+              next
+            }
+            { print }
+          ' "$CLEAN_DOT" > "$STYLED_DOT"
+
+          dot -Tpng "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.png"
+          dot -Tsvg "$STYLED_DOT" -o "architecture-${{ matrix.environment }}.svg"
 
       - name: Upload Diagram Artifact (${{ matrix.environment }})
         id: upload_diagram
