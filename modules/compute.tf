@@ -95,7 +95,7 @@ resource "azurerm_network_interface" "private_my_app_ni" {
 
   ip_configuration {
     name                          = "internal"
-    subnet_id                     = azurerm_subnet.app.id
+    subnet_id                     = azurerm_subnet.riya-app-subnet.id
     private_ip_address_allocation = "Dynamic"
   }
 }

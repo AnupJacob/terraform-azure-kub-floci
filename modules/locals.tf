@@ -1,13 +1,13 @@
 locals {
   location_slug = lower(replace(var.location, " ", ""))
   name_prefix   = "${var.project_name}-${var.environments}-${local.location_slug}"
-#}
+  #}
 
 
-#locals {
-#  env_slug      = lower(trimspace(var.environments))
-#  location_slug = lower(replace(var.location, " ", ""))
-#  name_prefix   = "${var.project_name}-${local.env_slug}-${local.location_slug}"
+  #locals {
+  #  env_slug      = lower(trimspace(var.environments))
+  #  location_slug = lower(replace(var.location, " ", ""))
+  #  name_prefix   = "${var.project_name}-${local.env_slug}-${local.location_slug}"
 
   # Unique /16 VNet for this region from the environment's /12 supernet
   vnet_cidr = cidrsubnet(var.base_cidr_block, 4, var.region_index)
