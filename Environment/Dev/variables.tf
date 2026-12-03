@@ -108,3 +108,8 @@ variable "db_storage_mb" {
   type    = number
   default = 32768
 }
+
+variable "name_prefix" {
+  type        = string
+  default = "riya-app"
+}
