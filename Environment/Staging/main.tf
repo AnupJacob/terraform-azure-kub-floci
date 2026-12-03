@@ -17,4 +17,5 @@ module "staging_infrastructure" {
   db_admin_user      = var.db_admin_user
   db_name            = var.db_name
   vm_admin_user      = var.vm_admin_user
+  name_prefix        = "riya-app"
 }
