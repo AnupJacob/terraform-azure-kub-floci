@@ -102,8 +102,8 @@ resource "azurerm_user_assigned_identity" "api_workload" {
 }
 
 resource "azurerm_key_vault" "key_vault" {
-  name                          = replace("${var.name_prefix}keyvault${var.environments}", "-", "")
-  location                      = var.location
+  name                          = replace("${var.name_prefix}-kv-${var.environments}", "-", "")
+  location                      = azurerm_resource_group.azure-rg.location
   resource_group_name           = azurerm_resource_group.azure-rg.name
   tenant_id                     = data.azurerm_client_config.azure_client_config.tenant_id
   sku_name                      = "standard"
