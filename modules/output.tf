@@ -37,8 +37,6 @@ output "cluster_ca_certificate" {
   sensitive   = true
 }
 
-
-# Append to modules/output.tf
 output "jumpbox_public_ip" {
   description = "Public IP address of the Jumpbox VM"
   value       = azurerm_public_ip.jumpbox.ip_address
@@ -69,4 +67,28 @@ output "postgres_admin_password" {
 output "postgres_db_name" {
   description = "Provisioned PostgreSQL database name"
   value       = azurerm_postgresql_flexible_server_database.app.name
+}
+
+output "key_vault_id" {
+  value = azurerm_key_vault.key_vault.id
+}
+
+output "key_vault_uri" {
+  value = azurerm_key_vault.key_vault.vault_uri
+}
+
+output "api_workload_identity_id" {
+  value = azurerm_user_assigned_identity.api_workload.id
+}
+
+output "api_workload_identity_client_id" {
+  value = azurerm_user_assigned_identity.api_workload.client_id
+}
+
+output "azure_virtual_network_id" {
+  value = azurerm_virtual_network.azure-virtual-network.id
+}
+
+output "private_subnet_id" {
+  value = azurerm_subnet.riya-app-subnet.id
 }

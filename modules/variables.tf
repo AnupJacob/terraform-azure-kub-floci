@@ -43,7 +43,6 @@ variable "project_name" {
   description = "Name of the project"
 }
 
-# Append to modules/variables.tf
 variable "public_subnet_cidr" {
   type    = string
   default = "10.10.0.0/24"
@@ -101,10 +100,39 @@ variable "region_index" {
 variable "db_name_prefix" {
   description = "Base application database name"
   type        = string
-  default     = "appdb"
+  default     = "Riya-db"
 }
 
 variable "db_name" {
   description = "Name of the database"
   type    = string
+}
+
+variable "name_prefix" {
+  type        = string
+  description = "Short prefix for naming resources (e.g., mob-riya-dev, mob-riya-staging, mob-riya-prod)"
+}
+
+variable "postgresql_server_id" {
+  type        = string
+  description = "ID of the PostgreSQL Flexible Server for private endpoint connectivity"
+  default     = null
+}
+
+variable "purge_protection_enabled" {
+  type        = bool
+  description = "Enable Key Vault purge protection (recommended true for prod)"
+  default     = false
+}
+
+variable "public_network_access_enabled" {
+  type        = bool
+  description = "Allow public network access on Key Vault (set false once private access/CI runners are ready)"
+  default     = false
+}
+
+variable "tags" {
+  type        = map(string)
+  description = "Resource tags"
+  default     = {}
 }
