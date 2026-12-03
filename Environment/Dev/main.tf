@@ -10,14 +10,14 @@ module "dev_infrastructure" {
   aks_subnet_cidr = var.aks_subnet_cidr
   app_subnet_cidr = var.app_subnet_cidr
 
-  kubernetes_version         = var.kubernetes_version
-  aks_node_count             = var.aks_node_count
-  aks_vm_size                = var.aks_vm_size
-  base_cidr_block            = var.base_cidr_block
-  db_admin_user              = var.db_admin_user
-  vm_admin_user              = var.vm_admin_user
-  db_name                    = var.db_name
-  name_prefix                = "riya-app-dev"
+  kubernetes_version = var.kubernetes_version
+  aks_node_count     = var.aks_node_count
+  aks_vm_size        = var.aks_vm_size
+  base_cidr_block    = var.base_cidr_block
+  db_admin_user      = var.db_admin_user
+  vm_admin_user      = var.vm_admin_user
+  db_name            = var.db_name
+  name_prefix        = "riya-app-dev"
 
   tags = {
     Environment = var.environments

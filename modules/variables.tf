@@ -64,7 +64,7 @@ variable "vm_size" {
 }
 
 variable "vm_admin_user" {
-  type    = string
+  type = string
 }
 
 variable "postgres_version" {
@@ -73,7 +73,7 @@ variable "postgres_version" {
 }
 
 variable "db_admin_user" {
-  type    = string
+  type = string
 }
 
 variable "db_storage_mb" {
@@ -100,12 +100,12 @@ variable "region_index" {
 variable "db_name_prefix" {
   description = "Base application database name"
   type        = string
-  default     = "Riya-db"
+  default     = "riya-db"
 }
 
 variable "db_name" {
   description = "Name of the database"
-  type    = string
+  type        = string
 }
 
 variable "name_prefix" {

@@ -121,12 +121,12 @@ resource "azurerm_private_dns_zone" "private-dns-zone" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "private-dns-zone-virtual-network-link" {
-  name                  = "${var.name_prefix}-keyvault-private-dns-link"
-#  resource_group_name   = azurerm_resource_group.azure-rg.name
-  private_dns_zone_id = azurerm_private_dns_zone.private-dns-zone.id
-  virtual_network_id    = azurerm_virtual_network.azure-virtual-network.id
-  registration_enabled  = false
-  tags                  = var.tags
+  name = "${var.name_prefix}-keyvault-private-dns-link"
+  #  resource_group_name   = azurerm_resource_group.azure-rg.name
+  private_dns_zone_id  = azurerm_private_dns_zone.private-dns-zone.id
+  virtual_network_id   = azurerm_virtual_network.azure-virtual-network.id
+  registration_enabled = false
+  tags                 = var.tags
 }
 
 resource "azurerm_private_endpoint" "private-endpoint" {
@@ -157,13 +157,13 @@ resource "azurerm_private_dns_zone" "private-dns-zone-postgresql" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "postgresql" {
-  count                 = var.postgresql_server_id != null ? 1 : 0
-  name                  = "${var.name_prefix}-postgresql-dns-link"
-#  resource_group_name   = azurerm_resource_group.azure-rg.name
-  private_dns_zone_id = azurerm_private_dns_zone.private-dns-zone-postgresql[0].id
-  virtual_network_id    = azurerm_virtual_network.azure-virtual-network.id
-  registration_enabled  = false
-  tags                  = var.tags
+  count = var.postgresql_server_id != null ? 1 : 0
+  name  = "${var.name_prefix}-postgresql-dns-link"
+  #  resource_group_name   = azurerm_resource_group.azure-rg.name
+  private_dns_zone_id  = azurerm_private_dns_zone.private-dns-zone-postgresql[0].id
+  virtual_network_id   = azurerm_virtual_network.azure-virtual-network.id
+  registration_enabled = false
+  tags                 = var.tags
 }
 
 resource "azurerm_private_endpoint" "postgresql-private-endpoint" {

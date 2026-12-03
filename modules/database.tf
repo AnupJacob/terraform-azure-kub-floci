@@ -4,7 +4,7 @@ resource "azurerm_subnet" "db" {
   resource_group_name  = azurerm_resource_group.azure-rg.name
   virtual_network_name = azurerm_virtual_network.azure-virtual-network.name
   address_prefixes     = [var.db_subnet_cidr]
-#  service_endpoints    = ["Microsoft.Storage"]
+  #  service_endpoints    = ["Microsoft.Storage"]
 
   delegation {
     name = "fs"
@@ -24,10 +24,10 @@ resource "azurerm_private_dns_zone" "postgres_dns_zone" {
 }
 
 resource "azurerm_private_dns_zone_virtual_network_link" "postgres_dns_zone_vn_link" {
-  name                  = "${local.name_prefix}-pg-vnet-link"
-  private_dns_zone_id   = azurerm_private_dns_zone.postgres_dns_zone.id
-  virtual_network_id    = azurerm_virtual_network.azure-virtual-network.id
-  registration_enabled  = false
+  name                 = "${local.name_prefix}-pg-vnet-link"
+  private_dns_zone_id  = azurerm_private_dns_zone.postgres_dns_zone.id
+  virtual_network_id   = azurerm_virtual_network.azure-virtual-network.id
+  registration_enabled = false
 }
 
 # Random Password for PostgreSQL Admin
