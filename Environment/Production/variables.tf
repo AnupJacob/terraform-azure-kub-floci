@@ -98,3 +98,8 @@ variable "db_name" {
   default     = "my_app_prod_db"
   description = "Database name for prod"
 }
+
+variable "name_prefix" {
+  type    = string
+  default = "riya-app"
+}
