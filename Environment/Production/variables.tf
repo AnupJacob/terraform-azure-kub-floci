@@ -100,6 +100,6 @@ variable "db_name" {
 }
 
 variable "name_prefix" {
-  type        = string
+  type    = string
   default = "riya-app"
 }

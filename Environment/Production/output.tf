@@ -49,10 +49,10 @@ output "postgres_admin_password" {
 
 output "key_vault_id" {
   description = "Key vault id"
-  value = { for region, mod in module.prod_infrastructure : region => mod.key_vault_id }
+  value       = { for region, mod in module.prod_infrastructure : region => mod.key_vault_id }
 }
 
 output "key_vault_uri" {
   description = "Key vault URI"
-  value = { for region, mod in module.prod_infrastructure : region => mod.key_vault_uri }
+  value       = { for region, mod in module.prod_infrastructure : region => mod.key_vault_uri }
 }
