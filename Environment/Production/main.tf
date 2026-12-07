@@ -18,5 +18,8 @@ module "prod_infrastructure" {
   db_name            = var.db_name
   vm_admin_user      = var.vm_admin_user
   name_prefix        = "riya-app"
-
+  tags = {
+    Environment = var.environments
+    ManagedBy   = "Terraform"
+  }
 }
