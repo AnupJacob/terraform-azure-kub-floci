@@ -45,3 +45,13 @@ output "postgres_admin_password" {
   value       = { for region, mod in module.staging_infrastructure : region => mod.postgres_admin_password }
   sensitive   = true
 }
+
+output "key_vault_id" {
+  description = "Key vault id for staging environment"
+  value       = { for region, mod in module.staging_infrastructure : region => mod.key_vault_id }
+}
+
+output "key_vault_uri" {
+  description = "Key vault URI for staging environment"
+  value       = { for region, mod in module.staging_infrastructure : region => mod.key_vault_uri }
+}
