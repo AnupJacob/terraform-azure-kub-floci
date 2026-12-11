@@ -19,6 +19,13 @@ module "dev_infrastructure" {
   db_name            = var.db_name
   name_prefix        = "riya-app"
 
+  #Storage
+  storage_account_tier          = "Standard"
+  storage_replication_type      = "GRS"
+  redis_capacity                = 1
+  redis_family                  = "C"
+  redis_sku_name                = "Standard"
+
   tags = {
     Environment = var.environments
     ManagedBy   = "Terraform"
