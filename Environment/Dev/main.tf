@@ -20,11 +20,11 @@ module "dev_infrastructure" {
   name_prefix        = "riya-app"
 
   #Storage
-  storage_account_tier          = "Standard"
-  storage_replication_type      = "GRS"
-  redis_capacity                = 1
-  redis_family                  = "C"
-  redis_sku_name                = "Standard"
+  storage_account_tier     = "Standard"
+  storage_replication_type = "GRS"
+  redis_capacity           = 1
+  redis_family             = "C"
+  redis_sku_name           = "Standard"
 
   tags = {
     Environment = var.environments
