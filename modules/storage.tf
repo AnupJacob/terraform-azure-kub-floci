@@ -1,5 +1,5 @@
 resource "azurerm_storage_account" "my_azure_storage_account" {
-  name                     = substr(replace("${var.name_prefix}st${var.environments}", "-", ""), 0, 24)
+  name                     = substr(lower(replace(replace("${var.name_prefix}st${var.location}-${var.environments}", "-", "")," ", "")), 0, 24)
   resource_group_name      = azurerm_resource_group.azure-rg.name
   location                 = var.location
   account_tier             = var.storage_account_tier
@@ -32,7 +32,7 @@ resource "azurerm_storage_container" "my-azure-mobile_assets" {
 }
 
 resource "azurerm_redis_cache" "mobile_cache" {
-  name                = "${var.name_prefix}-redis"
+  name                = "${var.name_prefix}-${var.location}-${var.environments}-redis"
   location            = var.location
   resource_group_name = azurerm_resource_group.azure-rg.name
   capacity            = var.redis_capacity

@@ -56,3 +56,19 @@ output "key_vault_uri" {
   description = "Key vault URI"
   value       = { for region, mod in module.dev_infrastructure : region => mod.key_vault_uri }
 }
+
+output "storage_account_id" {
+  value = { for region, mod in module.dev_infrastructure : region => mod.storage_account_id }
+}
+
+output "storage_account_name" {
+  value = { for region, mod in module.dev_infrastructure : region => mod.storage_account_name }
+}
+
+output "redis_id" {
+  value = { for region, mod in module.dev_infrastructure : region => mod.redis_id }
+}
+
+output "redis_hostname" {
+  value = { for region, mod in module.dev_infrastructure : region => mod.redis_hostname }
+}
