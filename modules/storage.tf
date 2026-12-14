@@ -18,14 +18,14 @@ resource "azurerm_storage_account" "my_azure_storage_account" {
 }
 
 resource "azurerm_storage_container" "my_azure-mobile_media" {
-  storage_account_name = azurerm_storage_account.my_azure_storage_account.name
+  #storage_account_name = azurerm_storage_account.my_azure_storage_account.name
   name                  = "mobile-media-container"
   storage_account_id    = azurerm_storage_account.my_azure_storage_account.id
   container_access_type = "private"
 }
 
 resource "azurerm_storage_container" "my-azure-mobile_assets" {
-  storage_account_name = azurerm_storage_account.my_azure_storage_account.name
+  #storage_account_name = azurerm_storage_account.my_azure_storage_account.name
   name                  = "mobile-assets-container"
   storage_account_id    = azurerm_storage_account.my_azure_storage_account.id
   container_access_type = "private"
