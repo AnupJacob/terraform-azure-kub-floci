@@ -110,6 +110,6 @@ variable "db_storage_mb" {
 }
 
 variable "name_prefix" {
-  type        = string
+  type    = string
   default = "riya-app"
 }

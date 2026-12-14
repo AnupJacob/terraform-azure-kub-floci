@@ -92,3 +92,23 @@ output "azure_virtual_network_id" {
 output "private_subnet_id" {
   value = azurerm_subnet.riya-app-subnet.id
 }
+
+output "storage_account_id" {
+  value = azurerm_storage_account.my_azure_storage_account.id
+}
+
+output "storage_account_name" {
+  value = azurerm_storage_account.my_azure_storage_account.name
+}
+
+output "primary_blob_endpoint" {
+  value = azurerm_storage_account.my_azure_storage_account.primary_blob_endpoint
+}
+
+output "redis_id" {
+  value = azurerm_redis_cache.mobile_cache.id
+}
+
+output "redis_hostname" {
+  value = azurerm_redis_cache.mobile_cache.hostname
+}

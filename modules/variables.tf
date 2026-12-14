@@ -136,3 +136,33 @@ variable "tags" {
   description = "Resource tags"
   default     = {}
 }
+
+variable "storage_account_tier" {
+  type        = string
+  description = "Storage account performance tier (Standard or Premium)"
+  default     = "Standard"
+}
+
+variable "storage_replication_type" {
+  type        = string
+  description = "Storage replication type (LRS, GRS, ZRS)"
+  default     = "LRS"
+}
+
+variable "redis_capacity" {
+  type        = number
+  description = "Redis cache size capacity"
+  default     = 0
+}
+
+variable "redis_family" {
+  type        = string
+  description = "Redis SKU family (C for Basic/Standard, P for Premium)"
+  default     = "C"
+}
+
+variable "redis_sku_name" {
+  type        = string
+  description = "Redis SKU name (Basic, Standard, or Premium)"
+  default     = "Basic"
+}
