@@ -23,3 +23,6 @@ EKS_Cluster_Flush.sh
 
 #certificate file
 *.crt
+
+# backend.tf comment created due to terraform cloud outage
+backend.tf

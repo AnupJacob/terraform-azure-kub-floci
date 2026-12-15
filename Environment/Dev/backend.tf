@@ -1,5 +1,5 @@
-terraform {
-  backend "local" {
-    path = "terraform-dev.tfstate"
-  }
-}
+#terraform {
+#  backend "local" {
+#    path = "terraform-dev.tfstate"
+#  }
+#}

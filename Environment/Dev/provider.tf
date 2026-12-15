@@ -1,11 +1,11 @@
 terraform {
-  #cloud {
-  #  organization = "Application_Test"
-  #  workspaces {
-  #    project = "Anups-Azure-Kube-Floci"
-  #    name    = "terraform-azure-kub-floci-development"
-  #  }
-  #}
+  cloud {
+    organization = "Application_Test"
+    workspaces {
+      project = "Anups-Azure-Kube-Floci"
+      name    = "terraform-azure-kub-floci-development"
+    }
+  }
 
   required_providers {
     azurerm = {
