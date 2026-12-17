@@ -172,6 +172,7 @@ jobs:
               "azurerm_storage_account": ("tier_data", "Data & Storage", "Storage Account", "#FFFBEB", "#B7791F"),
               "azurerm_key_vault": ("tier_sec", "Security & Identity", "Key Vault", "#FFF5F5", "#C53030"),
               "azurerm_private_endpoint": ("tier_sec", "Security & Identity", "Private Endpoint", "#EDF2F7", "#4A5568"),
+              "azurerm_redis_cache": ("tier_data", "Data & Storage", "Redis Cache", "#FFFBEB", "#B7791F"),
           }
 
           def safe_id(s: str) -> str:
